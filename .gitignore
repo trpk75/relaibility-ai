@@ -1,0 +1,6 @@
+data/policy.json
+data/audit.db
+__pycache__/
+*.pyc
+.venv/
+.env

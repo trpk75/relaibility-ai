@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reliability AI Checker</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">&#128737;</span>
+      <div>
+        <h1>Reliability AI Checker</h1>
+        <p class="tagline">Detects &amp; sanitizes sensitive data before it ever reaches the LLM</p>
+      </div>
+    </div>
+    <nav class="tabs" id="tab-nav">
+      <button class="tab-btn active" data-tab="chat">Chat</button>
+      <button class="tab-btn" data-tab="config">Configuration</button>
+      <button class="tab-btn" data-tab="audit">Audit Log</button>
+      <button class="tab-btn" data-tab="console">Test Console</button>
+    </nav>
+    <div class="llm-status" id="llm-status">
+      <span class="dot" id="llm-status-dot"></span>
+      <span id="llm-status-text">checking…</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="tab-panel active" id="tab-chat">
+      <div class="chat-layout">
+        <div class="chat-main">
+          <div class="chat-messages" id="chat-messages">
+            <div class="chat-empty" id="chat-empty">
+              Send a message. Try including an email address, a fake credit card number, or an
+              API-key-looking string to see detection and masking in action.
+            </div>
+          </div>
+          <form class="chat-input-row" id="chat-form">
+            <textarea id="chat-input" rows="2" placeholder="Type a message…"></textarea>
+            <button type="submit" id="chat-send">Send</button>
+          </form>
+        </div>
+        <aside class="chat-sidebar">
+          <h3>Session Detections</h3>
+          <div id="session-counters" class="counter-list"><p class="muted">No detections yet.</p></div>
+          <h3>Policy Snapshot</h3>
+          <div id="policy-snapshot" class="muted">Loading…</div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-config">
+      <div class="config-layout">
+        <div class="config-main">
+          <h2>Category Rules</h2>
+          <p class="muted">Toggle detection categories, choose the action taken on a match, and
+            tune sensitivity (which confidence tiers of rule are active).</p>
+          <table class="rule-table" id="category-table">
+            <thead>
+              <tr><th>Category</th><th>Enabled</th><th>Action</th><th>Severity</th><th>Sensitivity</th></tr>
+            </thead>
+            <tbody id="category-table-body"></tbody>
+          </table>
+
+          <h2>Custom Rules</h2>
+          <p class="muted">Add your own keyword or regex rules — e.g. project codenames.</p>
+          <div id="custom-rules-list" class="custom-rules-list"></div>
+          <form id="custom-rule-form" class="inline-form">
+            <input type="text" id="cr-name" placeholder="Rule name" required>
+            <select id="cr-type">
+              <option value="keyword">Keyword</option>
+              <option value="regex">Regex</option>
+            </select>
+            <input type="text" id="cr-pattern" placeholder="Pattern / keyword" required>
+            <select id="cr-category"></select>
+            <select id="cr-action"></select>
+            <select id="cr-severity"></select>
+            <button type="submit">Add Rule</button>
+          </form>
+
+          <h2>Allowlist</h2>
+          <p class="muted">Exact strings or regexes that should never be flagged.</p>
+          <div id="allowlist-items" class="allowlist-items"></div>
+          <form id="allowlist-form" class="inline-form">
+            <input type="text" id="allowlist-input" placeholder="e.g. test@example.com">
+            <button type="submit">Add</button>
+          </form>
+        </div>
+
+        <aside class="config-sidebar">
+          <h3>Global Policy</h3>
+          <label class="switch-row"><input type="checkbox" id="g-block-critical"><span>Block on any critical finding</span></label>
+          <label class="switch-row"><input type="checkbox" id="g-preview"><span>Require preview before send</span></label>
+          <label class="switch-row"><input type="checkbox" id="g-tokenize"><span>Tokenize round-trip (de-tokenize replies)</span></label>
+          <label class="switch-row"><input type="checkbox" id="g-audit"><span>Enable audit logging</span></label>
+          <label class="switch-row"><input type="checkbox" id="g-mock"><span>Force mock LLM (no API calls)</span></label>
+          <div class="sidebar-actions">
+            <button id="save-config">Save Changes</button>
+            <button id="reset-config" class="secondary">Reset to Defaults</button>
+          </div>
+          <p class="save-status muted" id="save-status"></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-audit">
+      <div class="audit-header">
+        <h2>Audit Log</h2>
+        <div class="audit-filters">
+          <select id="audit-category-filter"><option value="">All categories</option></select>
+          <select id="audit-action-filter">
+            <option value="">All results</option>
+            <option value="blocked">Blocked</option>
+            <option value="sanitized">Sanitized</option>
+            <option value="flagged">Flagged</option>
+            <option value="allowed">Allowed</option>
+          </select>
+          <button id="audit-refresh">Refresh</button>
+          <button id="audit-clear" class="danger">Clear Log</button>
+        </div>
+      </div>
+      <div class="audit-chart" id="audit-chart"></div>
+      <table class="rule-table" id="audit-table">
+        <thead><tr><th>Time</th><th>Source</th><th>Result</th><th>Categories</th><th>Preview</th></tr></thead>
+        <tbody id="audit-table-body"></tbody>
+      </table>
+    </section>
+
+    <section class="tab-panel" id="tab-console">
+      <h2>Test Console</h2>
+      <p class="muted">Run detection only — nothing here is sent to the LLM or saved to chat history.</p>
+      <textarea id="console-input" rows="6" placeholder="Paste sample text with mixed sensitive data…"></textarea>
+      <button id="console-scan">Scan</button>
+      <div id="console-results"></div>
+    </section>
+  </main>
+</div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/config.js') }}"></script>
+<script src="{{ url_for('static', filename='js/audit.js') }}"></script>
+<script src="{{ url_for('static', filename='js/console.js') }}"></script>
+</body>
+</html>
