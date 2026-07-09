@@ -68,7 +68,7 @@ against false positives.
 | `financial` | Financial Data | `mask` | critical | credit card — **Luhn validated** (high), IBAN — **mod-97 checksum validated** (high), bank account number — contextual (high), US routing number — **ABA checksum validated** (high), SWIFT/BIC — contextual (high), CVV — contextual (medium), Bitcoin address (medium), Ethereum address (high) |
 | `credentials_secrets` | Credentials & Secrets | `block` | critical | AWS access key (high), AWS secret key — contextual (high), GCP API key (high), Azure key — contextual (medium), GitHub token (high), Slack token (high), Stripe key (high), generic API key — contextual (medium), Bearer token (medium), JWT (high), PEM private key block (high), password — contextual (medium), DB connection string with embedded credentials (high) |
 | `secret_entropy` | Unknown High-Entropy Secrets | `warn` | medium | Shannon-entropy catch-all for tokens that don't match any named format above (low confidence — **disabled by default**, and only runs at `strict` sensitivity even when enabled, since it's the highest-false-positive rule in the registry) |
-| `health` | Health Information (PHI) | `redact` | high | medical record number — contextual (high), insurance/member ID — contextual (medium), condition/diagnosis keyword list (low) |
+| `health` | Health Information (PHI) | `redact` | high | medical record number — contextual (high), insurance/member ID — contextual (medium), condition/diagnosis keyword list (medium — diabetes, HIV, anxiety disorder, schizophrenia, bipolar disorder, pregnant/pregnancy, epilepsy, chemotherapy, psychiatric, substance abuse), AIDS — case-sensitive acronym (medium), cancer — contextual (medium), depression — contextual (medium) |
 | `corporate_confidential` | Corporate / Confidential | `warn` | high | confidentiality marker keyword list: "confidential", "internal use only", "do not distribute", "proprietary and confidential", "strictly private" (high) |
 | `network_infra` | Network / Infrastructure | `warn` | low | IPv4 — private/RFC1918 (high), IPv4 — public (high), IPv6 (medium), MAC address (high) |
 | `custom` | Custom Rules | `warn` | medium | empty by default — populated by entries in `policy.custom_rules` that don't specify a different target category |
@@ -199,3 +199,18 @@ only used transiently server-side to compute the sanitized output.
 - `pii_identity` (name detection) is a narrow heuristic (`my name is X`, `I'm X`, etc.) and
   defaults to `warn`, not `mask` — free-text name detection without that kind of anchor is
   prone to false positives on ordinary capitalized phrases.
+- A category's `sensitivity` setting silently gates out rules below its confidence floor
+  (see the table under [Categories](#categories)) — a rule with `confidence="low"` never
+  fires at the default `balanced` sensitivity, only at `strict`. This is by design, but if
+  a rule you expect to fire doesn't seem to be matching, check its confidence tier against
+  the category's sensitivity before assuming the pattern itself is wrong.
+- Some plain-English medical terms are also common non-medical words (`AIDS` vs. "hearing
+  aids", `cancer` vs. the zodiac sign, `depression` vs. an economic downturn). Rather than
+  flag every occurrence and generate constant false positives, `aids_acronym` only matches
+  the capitalized acronym, and `cancer_contextual`/`depression_contextual` require a nearby
+  clinical cue ("diagnosed with", "battling", "have/has/had", etc.) — see
+  `engine/detectors.py` for the exact patterns. This still lets the ordinary phrasing "I
+  have cancer" or "she has depression" through cleanly, at the cost of a rare false
+  positive on constructions like "I have Cancer as my zodiac sign" (which grammatically
+  matches "have" + "cancer" even though it isn't medical). Unqualified "the economy is in
+  a depression" or "hearing aids" correctly stay unflagged either way.

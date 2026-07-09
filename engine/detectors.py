@@ -302,10 +302,25 @@ CATEGORIES: List[Category] = [
                r"\b(?:insurance\s*(?:id|member id|policy number)|member id)\s*[:#]?\s*"
                r"([A-Z0-9\-]{6,15})\b", confidence="medium", capture_group=1),
             _kw("condition_keywords", "Medical condition keyword", [
-                "diabetes", "HIV", "AIDS", "cancer", "depression", "anxiety disorder",
-                "schizophrenia", "bipolar disorder", "pregnant", "pregnancy",
-                "epilepsy", "chemotherapy", "psychiatric", "substance abuse",
-            ], confidence="low", severity="medium"),
+                "diabetes", "HIV", "anxiety disorder", "schizophrenia", "bipolar disorder",
+                "pregnant", "pregnancy", "epilepsy", "chemotherapy", "psychiatric",
+                "substance abuse",
+            ], confidence="medium", severity="medium"),
+            # "AIDS", "cancer", and "depression" are common non-medical words too
+            # (hearing aids, zodiac Cancer, economic depression) — these need either a
+            # case-sensitive acronym match or nearby clinical context to stay precise.
+            _r("aids_acronym", "Medical condition keyword (AIDS)", r"\bAIDS\b",
+               confidence="medium", severity="medium", flags=0),
+            _r("cancer_contextual", "Medical condition keyword (cancer, contextual)",
+               r"\b(?:diagnosed with|battling|history of|treatment for|fighting|"
+               r"survivor of|have|has|had)\s+(?:\w+\s+){0,2}cancer\b|"
+               r"\bcancer\s+(?:diagnosis|treatment|patient|survivor|screening|remission)\b",
+               confidence="medium", severity="medium"),
+            _r("depression_contextual", "Medical condition keyword (depression, contextual)",
+               r"\b(?:diagnosed with|suffering from|battling|history of|treated for|"
+               r"have|has|had)\s+(?:clinical |major )?depression\b|\bclinical depression\b|"
+               r"\bmajor depressive disorder\b",
+               confidence="medium", severity="medium"),
         ],
     ),
     Category(
